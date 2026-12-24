@@ -108,6 +108,7 @@ This function should only modify configuration layer settings."
                                       ;; '(company-posframe)
                                       ;; ghostel
                                       nerd-icons-dired
+                                      (org :location "~/src/org-mode/lisp")
                                       )
 
    ;; A list of packages that cannot be updated.
@@ -800,8 +801,62 @@ Advises the private `lsp--client-capabilities', which lsp-mode calls inside
     (navid/helpers/font-hook frame))
   )
 
+(defconst navid/lsp-symbol-kind-icons
+  ;; LSP SymbolKind number -> (codicon name . face)
+  '((1  "nf-cod-symbol_file"        . nil)
+    (2  "nf-cod-symbol_namespace"   . nil)                            ; Module
+    (3  "nf-cod-symbol_namespace"   . nil)
+    (4  "nf-cod-package"            . nil)
+    (5  "nf-cod-symbol_class"       . font-lock-type-face)
+    (6  "nf-cod-symbol_method"      . font-lock-function-name-face)
+    (7  "nf-cod-symbol_property"    . font-lock-variable-name-face)
+    (8  "nf-cod-symbol_field"       . font-lock-variable-name-face)
+    (9  "nf-cod-symbol_method"      . font-lock-function-name-face)  ; Constructor
+    (10 "nf-cod-symbol_enum"        . font-lock-type-face)
+    (11 "nf-cod-symbol_interface"   . font-lock-type-face)
+    (12 "nf-cod-symbol_method"      . font-lock-function-name-face)  ; Function
+    (13 "nf-cod-symbol_variable"    . font-lock-variable-name-face)
+    (14 "nf-cod-symbol_constant"    . font-lock-constant-face)
+    (15 "nf-cod-symbol_string"      . font-lock-string-face)
+    (16 "nf-cod-symbol_numeric"     . font-lock-constant-face)
+    (17 "nf-cod-symbol_boolean"     . font-lock-constant-face)
+    (18 "nf-cod-symbol_array"       . nil)
+    (19 "nf-cod-symbol_namespace"   . nil)                            ; Object
+    (20 "nf-cod-symbol_key"         . nil)
+    (21 "nf-cod-symbol_misc"        . nil)                            ; Null
+    (22 "nf-cod-symbol_enum_member" . font-lock-constant-face)
+    (23 "nf-cod-symbol_structure"   . font-lock-type-face)
+    (24 "nf-cod-symbol_event"       . nil)
+    (25 "nf-cod-symbol_operator"    . nil)
+    (26 "nf-cod-symbol_parameter"   . font-lock-type-face))          ; TypeParameter
+  "Nerd-icons codicons for LSP symbol kinds, used in the breadcrumb.")
+
+(defun navid/helpers/lsp-icon-by-symbol-kind (kind &optional feature)
+  "Nerd-icons replacement for `lsp-icons-get-by-symbol-kind'."
+  (when (and kind (lsp-icons--enabled-for-feature feature))
+    (let* ((entry (or (alist-get kind navid/lsp-symbol-kind-icons)
+                      '("nf-cod-symbol_misc" . nil)))
+           (face (cdr entry)))
+      (if face
+          (nerd-icons-codicon (car entry) :face face)
+        (nerd-icons-codicon (car entry))))))
+
+(defun navid/helpers/lsp-icon-by-file-ext (file-ext &optional feature)
+  "Nerd-icons replacement for `lsp-icons-get-by-file-ext'."
+  (when (and file-ext (lsp-icons--enabled-for-feature feature))
+    (nerd-icons-icon-for-extension file-ext)))
+
 (defun navid/config/lsp ()
   "General LSP stuff"
+  ;; Use nerd icons instead of the (blurry) standard lsp mode
+  (with-eval-after-load 'lsp-icons
+    ;; `nerd-icons-codicon' isn't autoloaded
+    (require 'nerd-icons)
+    (advice-add 'lsp-icons-get-by-symbol-kind :override
+                #'navid/helpers/lsp-icon-by-symbol-kind)
+    (advice-add 'lsp-icons-get-by-file-ext :override
+                #'navid/helpers/lsp-icon-by-file-ext))
+
   ;; Show the doc popup when point rests on a symbol, not just on mouse hover
   ;; (lsp-ui defaults to mouse-only, which is useless when driving from the
   ;; keyboard). `SPC T l d' toggles the overlay off if it gets noisy.
@@ -821,7 +876,7 @@ Advises the private `lsp--client-capabilities', which lsp-mode calls inside
   (setq-default lsp-format-buffer-on-save t)
   (setq lsp-format-buffer-on-save-list
         '(LaTeX-mode latex-mode swift-mode
-          c-mode c++-mode c-ts-mode c++-ts-mode))
+                     c-mode c++-mode c-ts-mode c++-ts-mode))
   )
 
 (defun navid/config/window-styling ()
@@ -884,7 +939,7 @@ Advises the private `lsp--client-capabilities', which lsp-mode calls inside
 
 (defun navid/config/misc ()
   (add-hook 'minibuffer-setup-hook #'navid/helpers/minibuffer-emacs-state)
-  (navid/config/org-latex-preview)
+  ;; (navid/config/org-latex-preview)
   (spacemacs/set-leader-keys "cw" 'count-words)
   (add-hook 'dired-mode-hook 'nerd-icons-dired-mode)
 
@@ -897,7 +952,12 @@ Advises the private `lsp--client-capabilities', which lsp-mode calls inside
 
 (defun navid/config/org-latex-preview ()
   "Async LaTeX previews (org main's org-latex-preview)."
-  (add-hook 'org-mode-hook #'org-latex-preview-mode)
+  ;; Only Org main has `org-latex-preview-mode'; on a release build, skip it
+  ;; instead of erroring in every org buffer.
+  (add-hook 'org-mode-hook
+            (lambda ()
+              (when (fboundp 'org-latex-preview-mode)
+                (org-latex-preview-mode 1))))
   (with-eval-after-load 'org-latex-preview
     (setq org-latex-preview-mode-display-live t
           org-latex-preview-mode-update-delay 0.25)
