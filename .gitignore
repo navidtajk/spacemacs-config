@@ -1,0 +1,2 @@
+# Shell environment snapshot; may contain secrets
+.spacemacs.env

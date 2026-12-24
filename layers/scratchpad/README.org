@@ -1,0 +1,91 @@
+#+TITLE: scratchpad layer
+
+A Spotlight-shaped Emacs frame for editing the clipboard before pasting it
+somewhere with weak editing. Summoned by AeroSpace, dismissed by losing focus.
+
+* Flow
+
+| key                  | where     | does                                            |
+|----------------------+-----------+-------------------------------------------------|
+| ~cmd-shift-space~    | anywhere  | pad opens on the clipboard                      |
+| ~cmd-alt-shift-space~| anywhere  | pad opens on its previous contents              |
+| ~zz~                 | in pad    | copy region, else whole pad; close; restore focus |
+| ~zp~                 | in pad    | as ~zz~, and paste into the window you came from |
+| ~zq~                 | in pad    | stash and close; clipboard untouched            |
+| ~zh~                 | in pad    | replace the pad with an earlier stash           |
+| ~SPC o s s/r/h~      | any Emacs | summon / restore / history                      |
+
+Clicking away from the pad does exactly what ~zq~ does.
+
+Lowercase on purpose -- no shift anywhere. The pad shadows two evil keys, both
+useless in this buffer: ~zz~ recentres a 23-line frame and ~zh~ scrolls a
+soft-wrapped buffer sideways. ~zq~ and ~zp~ are unbound in evil.
+
+* What survives what
+
+The pad's *buffer* outlives its *frame*. Dismissing deletes the frame only, so
+~cmd-alt-shift-space~ brings back point, mark, undo history and evil state, not
+just the text.
+
+Every exit path also writes a timestamped file to
+=~/.emacs.d/.cache/scratchpad/=, which is what ~ZH~ reads and what survives a
+daemon restart. So summoning onto a pad you meant to keep is recoverable two
+ways: ~ZH~, or plain ~undo~ -- the clipboard replacement is one undo step.
+
+* AeroSpace
+
+Bindings and the floating rule live in =~/.config/aerospace/aerospace.toml=;
+=~/.local/bin/emacs-scratchpad= captures the focused window id before Emacs
+takes focus, and Emacs calls it back on close to return focus there.
+
+Floating is matched on the frame title (~scratchpad-frame-title~). If AeroSpace
+ever stops recognising the window, set ~scratchpad-undecorated~ to nil.
+
+Two things fight the pad's geometry. ~dotspacemacs-maximized-at-startup~ puts
+=(fullscreen . maximized)= in ~default-frame-alist~, and Emacs silently ignores
+~set-frame-size~ on a maximized frame -- the pad clears that parameter on every
+fit. AeroSpace then resizes the window asynchronously after detecting it, so the
+geometry is re-applied at ~scratchpad-refit-delays~ once it has settled.
+
+* Tuning
+
+~scratchpad-area-fraction~ (0.085 of the monitor work area) and
+~scratchpad-aspect-ratio~ set the size; the frame is centred on whichever
+monitor it opens on. ~scratchpad-header-line~ is the transience indicator, and
+~scratchpad-hide-mode-line~ takes the mode line away to make room for it.
+
+Appearance knobs, all applied per summon so a theme switch is picked up:
+
+- ~scratchpad-background~ (8) shifts the theme's background -- lighter on a
+  dark theme, darker on a light one -- and is read from a top-level editing
+  frame, never from the pad itself or a child frame, both of which carry
+  backgrounds that would compound or mislead.
+- ~scratchpad-transparency~ (nil) follows ~dotspacemacs-active-transparency~.
+  Fades text along with background; below about 85 it starts to hurt.
+- ~scratchpad-undecorated~ (t) also turns on ~undecorated-round~, giving the
+  frame rounded corners. The NS port honours that parameter although no NEWS
+  file documents it.
+
+True vibrancy -- blurred background, crisp text -- is not reachable from Lisp:
+it needs an =NSVisualEffectView=, which the Cocoa port does not expose.
+
+* Two things that bit, and why
+
+persp-mode restores a window configuration into every frame it sees created
+(~persp-init-new-frame~), so the pad opened as one window in the corner of a
+frame full of other buffers -- the same thing you see with ~SPC F n~. The frame
+sets ~persp-ignore-wconf~, and calls ~delete-other-windows~ afterwards in case
+another hook does the same thing.
+
+~current-kill~ only sees the pasteboard when ~interprogram-paste-function~
+reports a *change*, and whoever reads it first consumes that signal. Any other
+read in the session -- a hook, a mouse selection -- left the pad inserting the
+kill ring's head instead, which is to say the previous pad's contents. The pad
+reads the selection directly now and syncs the kill ring afterwards.
+
+* Known edges
+
+- An image-only clipboard yields an empty pad; nothing errors.
+- ~zp~ needs Accessibility permission for the process sending the keystroke;
+  macOS prompts the first time. ~zz~ needs nothing.
+- No feedback on copy: the frame is gone and focus is elsewhere by then.

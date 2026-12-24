@@ -1,0 +1,36 @@
+#+TITLE: navid-swift-autobuild layer
+
+* Description
+Rebuilds the enclosing SwiftPM package whenever a Swift file is saved, into a
+=compilation-mode= buffer that doubles as a build-status log.
+
+Saving a =.swift= file rebuilds the package that file belongs to, located by
+walking up to =Package.swift=, so several packages can be open at once and each
+gets its own buffer, =*swift status for <pkg>*=. That one buffer is shared by
+everything: the on-save run, =SPC m c c= and =SPC m t t= all write to it, so
+there is a single place to look per package. The flip side is that starting
+one interrupts whatever the other had running. A build still in flight is interrupted and restarted, so
+results never lag behind the source.
+
+Builds never display anything: the mode-line indicator (=swift build…= /
+=swift ✓= / =swift ✗=) is the whole notification, and no window is created or
+stolen, on success or failure. To read the log, pick the =*swift status for <pkg>*=
+buffer from =SPC b b=, or press =SPC m c b= to show it in the current window. A
+status buffer already on screen keeps updating in place.
+
+=swift build= reports diagnostics as =file:line:col: error: message=, the shape
+compilation-mode's built-in =gnu= matcher already understands, so errors are
+clickable and =SPC e n= / =SPC e p= navigate them with no custom regexp.
+
+* Install
+Add =navid-swift-autobuild= to =dotspacemacs-configuration-layers= in your dotfile.
+This layer installs no packages.
+
+* Key bindings
+| Key       | Description                |
+|-----------+----------------------------|
+| ~SPC m c c~ | build the package now      |
+| ~SPC m c b~ | show the status buffer     |
+| ~SPC m c a~ | toggle rebuild-on-save     |
+| ~SPC m c s~ | pick the on-save command   |
+| ~SPC m t t~ | run the tests              |

@@ -1,0 +1,21 @@
+#+TITLE: navid-swift layer
+
+* Description
+Personal Swift tooling on top of the stock =swift= and =lsp= layers: project
+root detection for xcode-build-server, indentation matched to =.swift-format=,
+format-on-save scoped to Swift, and a jump to Apple's online documentation.
+
+The build-on-save loop lives in the separate =navid-swift-autobuild= layer,
+which deliberately depends on neither =swift= nor =lsp=.
+
+* Install
+Add =navid-swift= to =dotspacemacs-configuration-layers=. It installs no
+packages and declares =swift= and =lsp= as dependencies.
+
+Resolution of =swift-lsp-executable-path= via =xcrun= stays in
+=dotspacemacs/user-init=, which runs before layers are configured.
+
+* Key bindings
+| Key       | Description                          |
+|-----------+--------------------------------------|
+| ~SPC m h A~ | search Apple docs for symbol at point |
