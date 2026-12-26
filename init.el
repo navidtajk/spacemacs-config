@@ -42,7 +42,10 @@ This function should only modify configuration layer settings."
                  javascript-fmt-tool 'prettier
                  javascript-fmt-on-save t)
      (typescript :variables
-                 typescript-backend 'lsp)
+                 typescript-backend 'lsp
+                 typescript-fmt-tool 'prettier
+                 typescript-fmt-on-save t
+                 )
      c-c++
      ;; ----------------------------------------------------------------
      ;; Example of useful layers you may want to use right away.
@@ -747,6 +750,13 @@ Advises the private `lsp--client-capabilities', which lsp-mode calls inside
       (navid/helpers/lsp-drop-nulls capabilities)
     capabilities))
 
+(defun navid/config/typescript/compile ()
+  (interactive)
+  "Save and run an npm action"
+  (save-buffer)
+  (call-interactively #'npm-mode-npm-run)
+  )
+
 (defun navid/config/typescript ()
   "Fix lsp stuff in TS"
   (with-eval-after-load 'lsp-mode
@@ -758,10 +768,11 @@ Advises the private `lsp--client-capabilities', which lsp-mode calls inside
       :activation-fn (lsp-activate-on "javascript" "typescript" "javascriptreact" "typescriptreact")
       :priority 10
       :server-id 'tsc-lsp)))
-
+  (setq-default typescript-indent-level 2)
   (with-eval-after-load 'lsp-mode
     (advice-add 'lsp--client-capabilities :filter-return
                 #'navid/helpers/tsc-drop-null-capabilities))
+  (spacemacs/set-leader-keys-for-major-mode 'typescript-mode "c" 'navid/config/typescript/compile)
   )
 
 (defun navid/helpers/font-hook (&optional frame)
@@ -882,10 +893,7 @@ Advises the private `lsp--client-capabilities', which lsp-mode calls inside
 (defun navid/config/window-styling ()
   "Make window styling not ugly"
   ;; Use plain-size digits for the modeline window numbers instead of the tiny
-  ;; Unicode circled glyphs. (No workspace numbers: eyebrowse is excluded.)
-  ;; Must be deferred: spaceline-config is only loaded from
-  ;; `spacemacs-post-user-config-hook' (i.e. after this function runs), and its
-  ;; :config block resets both vars from `dotspacemacs-mode-line-unicode-symbols'.
+  ;; Unicode circled glyphs.
   (with-eval-after-load 'spaceline-config
     (setq spaceline-window-numbers-unicode nil))
   )
